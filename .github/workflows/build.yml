@@ -1,0 +1,45 @@
+name: Build EXE
+
+on:
+  push:
+    branches: [main, master, principal]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Localizar el proyecto
+        id: p
+        run: |
+          f=$(find . -name package.json -not -path '*/node_modules/*' | head -n1)
+          if [ -z "$f" ]; then
+            echo "No se encontró package.json"
+            exit 1
+          fi
+          echo "dir=$(dirname "$f")" >> "$GITHUB_OUTPUT"
+
+      - name: Instalar dependencias
+        working-directory: ${{ steps.p.outputs.dir }}
+        run: npm install
+
+      - name: Compilar EXE
+        working-directory: ${{ steps.p.outputs.dir }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: npm run dist:win
+
+      - name: Guardar EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoxelCraft-exe
+          path: ${{ steps.p.outputs.dir }}/release/VoxelCraft.exe
